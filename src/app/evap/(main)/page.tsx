@@ -59,7 +59,7 @@ licenses/by/3.0)], via Wikimedia Commons</em></td>
         </table>
         <h1 className="text-xl font-bold mb-4 text-right">Evapotranspiration</h1>
         <p className="">
-          Understanding the hydrologic cycle starts with measuring and mapping rainfall. In the <a className="text-blue-500 underline" href="/interactive-map">Rainfall Atlas of Hawai‘i</a>, detailed analysis of rainfall data provides a comprehensive picture of the spatial patterns of rainfall in Hawai‘i. Equally important, though much less obvious and much more difficult to assess, is evapotranspiration, the combination of processes that takes water from the surface and transforms it into water vapor in the air. These processes include the movement of water through plant roots and the evaporation of that water through pores in the plant’s leaves, a process called transpiration. Water on the outsides of leaves, such as water deposited by rain or fog interception, can be evaporated, a process called wet canopy evaporation. Water can also evaporate directly from moist soil, soil evaporation. The sum of these three components is called evapotranspiration (ET).
+          Understanding the hydrologic cycle starts with measuring and mapping rainfall. In the <a className="text-blue-500 underline" href="/rainfall">Rainfall Atlas of Hawai‘i</a>, detailed analysis of rainfall data provides a comprehensive picture of the spatial patterns of rainfall in Hawai‘i. Equally important, though much less obvious and much more difficult to assess, is evapotranspiration, the combination of processes that takes water from the surface and transforms it into water vapor in the air. These processes include the movement of water through plant roots and the evaporation of that water through pores in the plant’s leaves, a process called transpiration. Water on the outsides of leaves, such as water deposited by rain or fog interception, can be evaporated, a process called wet canopy evaporation. Water can also evaporate directly from moist soil, soil evaporation. The sum of these three components is called evapotranspiration (ET).
         </p>
         <h1 className="text-xl font-bold mb-4 mt-4">Estimating Evapotranspiration</h1>
         <p>
@@ -94,12 +94,12 @@ licenses/by/3.0)], via Wikimedia Commons</em></td>
           </p>
           <div className="flex flex-col items-center gap-4 mt-6">  
             <p>
-              <a href="https://web.archive.org/web/20221210024735/http://rainfall.geography.hawaii.edu/" target="blank">
+              <a href="/rainfall">
                 <img src="https://web.archive.org/web/20221210024735im/http://evapotranspiration.geography.hawaii.edu/assets/images/rf_banner.jpg" alt="Rainfall Atlas of Hawaii" width="605" height="95"/>
               </a>
             </p>
             <p>
-              <a href="https://web.archive.org/web/20221210024735/http://evapotranspiration.geography.hawaii.edu/" target="blank">
+              <a href="/evap">
                 <img src="https://web.archive.org/web/20221210024735im/http://evapotranspiration.geography.hawaii.edu/assets/images/et_banner.jpg" alt="Evapotranspiration of Hawaii" width="605" height="95"/>
               </a>
             </p>

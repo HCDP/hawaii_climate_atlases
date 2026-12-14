@@ -315,6 +315,7 @@ export const PopupOnClick = (
       }
     } else {
       setGridValue(null);
+      setSelectedGridIndex(-1);
     }
   }, [location, selectedUnits, grid, selectedStation, setSelectedStation, setSelectedGridIndex, enableStations]);
   
@@ -868,6 +869,11 @@ const ClimateMap: React.FC<ClimateMapProps> = ({ config = DEFAULT_CONFIG }) => {
   // Determine which grid is active based on user selection
   const activeGrid = enableEvap ? evapData?.asciiGrid : showUncertainty ? currentUncertaintyData.asciiGrid : currentRainfallData.asciiGrid;
   const activeGrids = enableEvap ? currentEvapGrids.asciiGrids : showUncertainty ? currentUncertaintyGrids.asciiGrids : currentRainfallGrids.asciiGrids;
+  const activeGridsAreLoading = enableEvap
+    ? currentEvapGrids.gridsAreLoading
+    : showUncertainty
+      ? currentUncertaintyGrids.gridsAreLoading
+      : currentRainfallGrids.gridsAreLoading;
   const activeRanges = enableEvap
     ? (evapComputedRange ? [evapComputedRange] : (selectedUnits === Units.IN ? ranges_IN : ranges_MM))
     : showUncertainty
@@ -901,7 +907,7 @@ const ClimateMap: React.FC<ClimateMapProps> = ({ config = DEFAULT_CONFIG }) => {
         evapHourlyValues={evapPointValues.hourly}
         canShowGridValues={enableEvap
           ? location !== null
-          : !gridsAreLoading && selectedGridIndex !== -1}
+          : !activeGridsAreLoading && selectedGridIndex !== -1}
         selectedGridIndex={selectedGridIndex}
         location={location}
         range={activeRanges[selectedPeriod]}

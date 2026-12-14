@@ -215,7 +215,7 @@ const SideBar: React.FC<{
             <Accordion
               isCompact
               defaultExpandedKeys=
-                {isRainfall ? ["uncertainty-chart", "data-chart", "data-table", "station-information", "legend"] 
+                {isRainfall ? ["uncertainty-chart", "rainfall-chart", "rainfall-data", "station-information", "legend"]
                   : ["graphs", "data-tables", "legend"]}
               variant="light"
               selectionMode="multiple"
@@ -282,9 +282,11 @@ const SideBar: React.FC<{
                 title={`Rainfall Data (${selectedUnits.toLocaleLowerCase()})`}
                 classNames={{ title: "font-extrabold text-gray-600", trigger: "" }}
               >
-                {selectedStation && (
+                {hasLocation && (
                   <>
-                    {!isOtherStation ? (
+                    {selectedStation && isOtherStation ? (
+                      "N/A"
+                    ) : (
                       <Table
                         removeWrapper
                         isCompact
@@ -302,8 +304,6 @@ const SideBar: React.FC<{
                           )}
                         </TableBody>
                       </Table>
-                    ) : (
-                      "N/A"
                     )}
                   </>
                 )}
