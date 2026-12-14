@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Plot from '@/components/Plot';
 import { Accordion, AccordionItem } from "@heroui/accordion";
 import { Table, TableHeader, TableBody, TableColumn, TableRow, TableCell, getKeyValue } from "@heroui/table";
-import { Station, Units, Period, AsciiGrid, Month, Hour, SOLAR_RADIATION_HOURS } from "@/lib";
+import { Station, Units, Period, AsciiGrid, Month, Hour, SOLAR_RADIATION_HOURS, VPD_UNITS } from "@/lib";
 import { StationIcon } from "@/components/maps/Map";
 import { LatLng } from "leaflet";
 import { Button } from '@heroui/button';
@@ -138,7 +138,9 @@ const SideBar: React.FC<{
     const hourlyLabels = selectedVariable === 'Solar Radiation'
       ? SOLAR_RADIATION_HOURS
       : Array.from({ length: 24 }, (_, index) => String(index + 1).padStart(2, '0'));
-    const graphUnits = selectedVariable === 'Wind Speed' ? units : selectedUnits.toLocaleLowerCase();
+    const graphUnits = selectedVariable === 'Wind Speed' || selectedVariable === 'Vapor Pressure Deficit'
+      ? units
+      : selectedUnits.toLocaleLowerCase();
 
     const evapHourRows = hourlyLabels.map((hour, index) => {
       const gridValue = canShowGridValues ? evapHourlyValues[index] : undefined;
@@ -171,12 +173,12 @@ const SideBar: React.FC<{
 
     const evapColumns = [
       { key: "period", label: "Month" },
-      { key: "data", label: `${selectedVariable}` },
+      { key: "data", label: selectedVariable === 'Vapor Pressure Deficit' ? `${selectedVariable} (${VPD_UNITS})` : selectedVariable },
     ];
 
     const evapHourColumns = [
       { key: "period", label: "Hour" },
-      { key: "data", label: `${selectedVariable}` },
+      { key: "data", label: selectedVariable === 'Vapor Pressure Deficit' ? `${selectedVariable} (${VPD_UNITS})` : selectedVariable },
     ];
 
     return (

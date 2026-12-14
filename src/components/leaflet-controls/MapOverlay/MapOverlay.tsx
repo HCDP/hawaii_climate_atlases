@@ -1,7 +1,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import L, { Rectangle, LatLng, LatLngBounds, Map } from "leaflet";
 import { useMap, MapContainer, TileLayer, useMapEvent } from "react-leaflet";
-import { Hour, Month, Period, TileLayerProps, Units, SOLAR_RADIATION_HOURS } from "@/lib";
+import { Hour, Month, Period, TileLayerProps, Units, SOLAR_RADIATION_HOURS, VPD_UNITS } from "@/lib";
 import {
   defaultSettings,
   LEAFLET_POSITIONS,
@@ -38,18 +38,22 @@ declare module "leaflet" {
   20 asdf -150 does not work
  */
 const parseLocation = (input: string): LatLng | null => {
-  /* Regex meaning:
-     Match a pattern that is either a comma surrounded by whitespace, or plain whitespace.
-  */
-  const parsed = input
+  const parsed = input.trim()
     .split(/\s*,\s*|\s+/)
-    .map(s => parseFloat(s));
+    .map(s => Number(s));
   const [lat, lng] = parsed;
-  if (parsed.length === 2 && (lat && lng)) {
+  if (
+    parsed.length === 2 &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  ) {
     return new LatLng(lat, lng);
-  } else {
-    return null;
   }
+  return null;
 }
 
 // Snap rectangle to inside maxBounds
@@ -244,6 +248,8 @@ const MapOverlay: React.FC<Props> = (
     ? `${selectedUnits === Units.IN ? 'in' : 'mm'}²`
     : selectedVariable === 'Cloud Frequency'
       ? '%'
+      : selectedVariable === 'Vapor Pressure Deficit'
+        ? VPD_UNITS
       : selectedVariable === 'Wind Speed'
         ? 'm/s'
     : selectedUnits === Units.WM2 ? 'W/m²' : selectedUnits.toLocaleLowerCase();
@@ -254,13 +260,14 @@ const MapOverlay: React.FC<Props> = (
   ];
   const formatLegendValue = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 3 });
   const handleLocationChange = () => {
-    if (locationInput.length === 0) {
+    if (locationInput.trim().length === 0) {
       setLocationError(null);
       return;
     }
     const parsedLatLng = parseLocation(locationInput);
     if (parsedLatLng !== null) {
       setLocation(parsedLatLng);
+      map.setView(parsedLatLng, map.getZoom());
       setLocationError(null);
     } else {
       setLocationError("Invalid coordinates entered");
@@ -310,6 +317,7 @@ const MapOverlay: React.FC<Props> = (
     ];
 
     const unitOptions = Object.values(Units);
+    const isVPDVar = selectedVariable === 'Vapor Pressure Deficit';
 
   // Hours 01-24 and ALL for hour selection
   const hours = selectedVariable === 'Solar Radiation'
@@ -610,6 +618,17 @@ const MapOverlay: React.FC<Props> = (
                         </ButtonGroup>
                       </TableCell>
                     </TableRow>
+                  ) : isVPDVar ? (
+                    <TableRow key="Units">
+                      <TableCell><p className="text-base">Units: </p></TableCell>
+                      <TableCell>
+                        <ButtonGroup size="sm" className="font-bold" radius="sm" color="primary">
+                          <Button disableRipple disableAnimation className="w-[120px]">
+                            {VPD_UNITS}
+                          </Button>
+                        </ButtonGroup>
+                      </TableCell>
+                    </TableRow>
                   ) : isWindSpeedVar ? (
                     <TableRow key="Units">
                       <TableCell><p className="text-base">Units: </p></TableCell>
@@ -812,6 +831,9 @@ const MapOverlay: React.FC<Props> = (
                                 if (varName === 'Wind Speed') {
                                   setSelectedMonth(Month.Annual);
                                   if (selectedHour === Hour.HR_00) setSelectedHour(Hour.HR_01);
+                                }
+                                if (varName === 'Vapor Pressure Deficit') {
+                                  setSelectedUnits(Units.IN);
                                 }
                                 if (wm2Vars.includes(varName)) {
                                   setSelectedUnits(Units.WM2);

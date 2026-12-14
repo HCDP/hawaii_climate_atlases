@@ -1,6 +1,11 @@
 import React from "react";
+import type { Metadata } from "next";
 import { LayoutProvider } from "@/components/LayoutContext";
 import { ConditionsOfUseProvider } from "@/components/ConditionsOfUse";
+
+export const metadata: Metadata = {
+  title: "Rainfall Atlas of Hawaii",
+};
 
 export default function MainLayout(
   {

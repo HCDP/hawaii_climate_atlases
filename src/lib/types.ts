@@ -6,6 +6,8 @@ export enum Units {
   WM2 = 'WM2',
 }
 
+export const VPD_UNITS = 'Pa';
+
 export enum Period {
   January = 0,
   February,

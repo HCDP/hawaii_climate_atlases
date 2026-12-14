@@ -9,6 +9,7 @@ import {
   Hour,
   AsciiGrid,
   TileLayerProps,
+  VPD_UNITS,
 } from "@/lib";
 import SideBar from "@/components/SideBar";
 import { GeoJSON, Popup, TileLayer, useMap, useMapEvent, Marker } from "react-leaflet";
@@ -249,7 +250,7 @@ export const PopupOnClick = (
     setSelectedGridIndex: (index: number) => void,
     location: LatLng | null,
     setLocation: (loc: LatLng) => void,
-    grid: AsciiGrid,
+    grid?: AsciiGrid,
     enableStations?: boolean,
     enableRainfall?: boolean,
     enableEvap?: boolean,
@@ -275,6 +276,12 @@ export const PopupOnClick = (
       if (selectedStation && newLocationOnStation) {
         setClickedOnStation(true);
       }
+    }
+
+    if (!grid) {
+      setGridValue(null);
+      setSelectedGridIndex(-1);
+      return;
     }
     
     // Credit: https://github.com/ikewai/precipitation_application/blob/prod/src/app/services/util/data-retreiver.service.ts#L34
@@ -323,7 +330,7 @@ export const PopupOnClick = (
 
   return location ? (
     <>
-      {gridValue !== null && (
+      {grid && gridValue !== null && (
         <Popup position={location}>
           <div className="flex flex-col gap-3">
             Location: Lat: {location.lat.toFixed(4)},
@@ -873,6 +880,8 @@ const ClimateMap: React.FC<ClimateMapProps> = ({ config = DEFAULT_CONFIG }) => {
       : (selectedUnits === Units.IN ? ranges_IN : ranges_MM)[selectedPeriod];
   const displayUnits = selectedVariable === 'Cloud Frequency'
     ? '%'
+    : selectedVariable === 'Vapor Pressure Deficit'
+      ? VPD_UNITS
     : selectedVariable === 'Wind Speed'
       ? 'm/s'
       : selectedUnits === Units.WM2 ? 'W/m²' : selectedUnits.toLocaleLowerCase();
@@ -927,26 +936,24 @@ const ClimateMap: React.FC<ClimateMapProps> = ({ config = DEFAULT_CONFIG }) => {
           {showIsohyets && isohyetsLayer}
           {EvapLayer}
 
-          {activeGrid && (
-            <PopupOnClick
-              isLoading={isLoading}
-              grid={activeGrid}
-              selectedUnits={selectedUnits}
-              units={displayUnits}
-              selectedPeriod={selectedPeriod}
-              selectedMonth={selectedMonth}
-              selectedHour={selectedHour}
-              selectedStation={enableStations ? selectedStation : undefined}
-              setSelectedStation={enableStations ? setSelectedStation : undefined}
-              location={location}
-              setLocation={setLocation}
-              setSelectedGridIndex={setSelectedGridIndex}
-              enableStations={enableStations}
-              enableRainfall={mode === 'rainfall'}
-              enableEvap={enableEvap}
-              selectedVarName={selectedVariable}
-            />
-          )}
+          <PopupOnClick
+            isLoading={isLoading}
+            grid={activeGrid}
+            selectedUnits={selectedUnits}
+            units={displayUnits}
+            selectedPeriod={selectedPeriod}
+            selectedMonth={selectedMonth}
+            selectedHour={selectedHour}
+            selectedStation={enableStations ? selectedStation : undefined}
+            setSelectedStation={enableStations ? setSelectedStation : undefined}
+            location={location}
+            setLocation={setLocation}
+            setSelectedGridIndex={setSelectedGridIndex}
+            enableStations={enableStations}
+            enableRainfall={mode === 'rainfall'}
+            enableEvap={enableEvap}
+            selectedVarName={selectedVariable}
+          />
 
           <MapOverlay
             selectedUnits={selectedUnits}
