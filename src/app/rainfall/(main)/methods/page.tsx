@@ -2,7 +2,7 @@ export default function Methods() {
   return (
     <div className="mt-14 max-w-[62rem] mx-auto mb-5">
       <h1 className="text-xl font-bold -mt-5 mb-3">How the Rainfall Atlas of Hawaiʻi Was Made</h1>
-      <a href="/how-to-cite" className="underline text-blue-600 hover:text-blue-800 visited:text-purple-600 italic">
+      <a href="/rainfall/how-to-cite" className="underline text-blue-600 hover:text-blue-800 visited:text-purple-600 italic">
         How to cite this information
       </a>
       <p className="my-3 mb-4">
@@ -121,7 +121,7 @@ export default function Methods() {
         improve estimates of station locations, and to estimate the level of uncertainty in the location of each station. To do this, we corrected 
         for the datum shift, looked for and fixed as many typographical errors as possible, and relied heavily on DLNR Report R42 to find the 
         most likely historical locations of hundreds of discontinued stations. Our estimates of station locations are available for&nbsp; 
-        <a className="underline text-blue-600 hover:text-blue-800 visited:text-purple-600" href="/downloads">download</a>.
+        <a className="underline text-blue-600 hover:text-blue-800 visited:text-purple-600" href="/rainfall/downloads">download</a>.
         Note that while high precision coordinates for the HydroNet stations were used in our analysis, we provide only low precision for 
         these stations at the request of NOAA.
       </p>

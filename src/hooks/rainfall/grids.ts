@@ -8,13 +8,13 @@ const fetcher: Fetcher<AsciiGrid, string> = (url: string): Promise<AsciiGrid> =>
 /**
  * Hook to fetch a single rainfall grid for a specific unit and period
  */
-export function useRainfallGrids(units: string, period: string): {
+export function useRainfallGrids(units: string, period: string, enabled = true): {
   asciiGrid: AsciiGrid | undefined;
   isLoading: boolean;
   error: Error | undefined;
 } {
   const { data, isLoading, error } = useSWRImmutable<AsciiGrid, Error>(
-    `/rainfall/api/grids/${units}/${period}`, 
+    enabled ? `/rainfall/api/grids/${units}/${period}` : null,
     fetcher
   );
   return {
@@ -27,7 +27,12 @@ export function useRainfallGrids(units: string, period: string): {
 /**
  * Hook to fetch all rainfall grids for all periods (Jan-Dec + Annual)
  */
-export function useRainfallAllGrids(selectedUnits: Units) {
+export function useRainfallAllGrids(
+  selectedUnits: Units,
+  _hour?: string,
+  _varName?: string,
+  enabled = true
+) {
   type GridFetchResult = { 
     asciiGrid: AsciiGrid | undefined;
     isLoading: boolean;
@@ -36,7 +41,7 @@ export function useRainfallAllGrids(selectedUnits: Units) {
 
   const results: GridFetchResult[] = [];
   for (let i = 0; i <= 12; i++) {
-    results.push(useRainfallGrids(selectedUnits, Period[i]));
+    results.push(useRainfallGrids(selectedUnits, Period[i], enabled));
   }
 
   const asciiGrids: AsciiGrid[] = results.flatMap(r => r.asciiGrid ? [r.asciiGrid] : []);

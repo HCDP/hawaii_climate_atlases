@@ -640,7 +640,7 @@ export default function GISLayers() {
           The uncertainty grids are available at 250m resolution (0.00225 x 0.00225 cell size) for the state.
           These are available in inches or millimeters, and can be downloaded in ESRI grid format or ASCII grid
           format. These layers contain the combined standard error from all input sources to the final maps - see
-          <a className="link" href="/methods">&nbsp;Methods</a> for more information.
+          <a className="link" href="/rainfall/methods">&nbsp;Methods</a> for more information.
         </p>
         <ul className="ml-16 list-disc list-inside">
           <li>

@@ -103,10 +103,10 @@ export interface ClimateMapConfig {
   mode?: 'rainfall' | 'evap';
 
   // Hook functions — each map type provides its own data hooks
-  useComposite?: (units: Units, period: Period, month?: Month, hour?: Hour) => CompositeHookResult;
+  useComposite?: (units: Units, period: Period, month?: Month, hour?: Hour, enabled?: boolean, includeIsohyets?: boolean) => CompositeHookResult;
   useAllGrids?: (units: Units, hour?: string, varName?: string, enabled?: boolean) => AllGridsHookResult;
-  useUncertaintyComposite?: (units: Units, period: Period) => UncertaintyCompositeHookResult;
-  useUncertaintyAllGrids?: (units: Units) => AllGridsHookResult;
+  useUncertaintyComposite?: (units: Units, period: Period, enabled?: boolean) => UncertaintyCompositeHookResult;
+  useUncertaintyAllGrids?: (units: Units, enabled?: boolean) => AllGridsHookResult;
   useEvapComposite?: (units: Units, month: Month, hour?: Hour, varName?: string) => EvapCompositeHookResult;
   useEvapPointValues?: (units: Units, latitude: number | null, longitude: number | null, varName: string) => EvapPointValuesHookResult;
 }
@@ -638,30 +638,53 @@ const ClimateMap: React.FC<ClimateMapProps> = ({ config = DEFAULT_CONFIG }) => {
 
   // Data loading hooks - uses whichever hooks the config provides
   const rainfallData = useCompositeHook(
-    enableDualLoading ? Units.IN : selectedUnits, 
+    enableDualLoading ? Units.IN : selectedUnits,
     selectedPeriod,
     selectedMonth,
-    selectedHour
+    selectedHour,
+    !enableEvap && (!enableDualLoading || selectedUnits === Units.IN),
+    enableIsohyets && showIsohyets
   );
   const rainfallDataMM = useCompositeHook(
-    enableDualLoading ? Units.MM : selectedUnits, 
+    enableDualLoading ? Units.MM : selectedUnits,
     selectedPeriod,
     selectedMonth,
-    selectedHour
+    selectedHour,
+    !enableEvap && enableDualLoading && selectedUnits === Units.MM,
+    enableIsohyets && showIsohyets
   );
-  const rainfallGridsIN = useAllGridsHook(enableDualLoading ? Units.IN : selectedUnits, selectedHour, undefined, !enableEvap);
-  const rainfallGridsMM = useAllGridsHook(enableDualLoading ? Units.MM : selectedUnits, selectedHour, undefined, !enableEvap);
+  const hasSelectedGridCell = selectedGridIndex !== -1;
+  const rainfallGridsIN = useAllGridsHook(
+    enableDualLoading ? Units.IN : selectedUnits,
+    selectedHour,
+    undefined,
+    !enableEvap && hasSelectedGridCell && (!enableDualLoading || selectedUnits === Units.IN)
+  );
+  const rainfallGridsMM = useAllGridsHook(
+    enableDualLoading ? Units.MM : selectedUnits,
+    selectedHour,
+    undefined,
+    !enableEvap && hasSelectedGridCell && enableDualLoading && selectedUnits === Units.MM
+  );
 
   const uncertaintyDataIN = useUncertaintyCompositeHook(
     enableDualLoading ? Units.IN : selectedUnits,
-    selectedPeriod
+    selectedPeriod,
+    !enableEvap && showUncertainty && (!enableDualLoading || selectedUnits === Units.IN)
   );
   const uncertaintyDataMM = useUncertaintyCompositeHook(
     enableDualLoading ? Units.MM : selectedUnits,
-    selectedPeriod
+    selectedPeriod,
+    !enableEvap && showUncertainty && enableDualLoading && selectedUnits === Units.MM
   );
-  const uncertaintyGridsIN = useUncertaintyAllGridsHook(enableDualLoading ? Units.IN : selectedUnits);
-  const uncertaintyGridsMM = useUncertaintyAllGridsHook(enableDualLoading ? Units.MM : selectedUnits);
+  const uncertaintyGridsIN = useUncertaintyAllGridsHook(
+    enableDualLoading ? Units.IN : selectedUnits,
+    !enableEvap && showUncertainty && hasSelectedGridCell && (!enableDualLoading || selectedUnits === Units.IN)
+  );
+  const uncertaintyGridsMM = useUncertaintyAllGridsHook(
+    enableDualLoading ? Units.MM : selectedUnits,
+    !enableEvap && showUncertainty && hasSelectedGridCell && enableDualLoading && selectedUnits === Units.MM
+  );
 
   // single file that's chosen based on user input
   const evapData = useEvapCompositeHook(selectedUnits, selectedMonth, selectedHour, selectedVariable);
@@ -733,14 +756,8 @@ const ClimateMap: React.FC<ClimateMapProps> = ({ config = DEFAULT_CONFIG }) => {
     ? (evapData.isLoading || evapPointValues.isLoading)
     : gridsAreLoading;
 
-  // Only show loading screen if BOTH unit systems are still loading (first load only) when dual loading enabled
-  // For evap: only block on the very first load — subsequent hour/month changes show the map immediately
-  //           while the new grid fetches in the background
-  // Tracks whether the very first evap grid (the default selection) has ever arrived.
-  // Tracks whether ALL default background grids (all months × 2 units + all hours × 2 units)
-  // have finished loading for the first time. Once true it stays true forever, so subsequent
-  // user-driven selections don't re-trigger "initial load" logic.
-  // useState (not useRef) so that flipping to true triggers a re-render in MapOverlay.
+  // Track when background grids have finished loading for the first time.
+  // useState ensures the MapOverlay updates when the initial background load completes.
   const [initialBackgroundLoadComplete, setInitialBackgroundLoadComplete] = useState(false);
   const backgroundLoadComplete = enableEvap
     ? evapHasEverLoaded.current
@@ -749,10 +766,11 @@ const ClimateMap: React.FC<ClimateMapProps> = ({ config = DEFAULT_CONFIG }) => {
     setInitialBackgroundLoadComplete(true);
   }
 
-  const bothUnitsStillLoading = enableDualLoading 
-    ? (rainfallData.isLoading && rainfallDataMM.isLoading) || (uncertaintyDataIN.isLoading && uncertaintyDataMM.isLoading) || (enableEvap && !evapHasEverLoaded.current && evapData.isLoading)
-    : isLoading;
-  const showLoadingScreen = bothUnitsStillLoading;
+  const showLoadingScreen = enableEvap
+    ? !evapHasEverLoaded.current && evapData.isLoading
+    : showUncertainty
+      ? currentUncertaintyData.isLoading
+      : currentRainfallData.isLoading;
 
   // Memoize layers
   const rainfallLayer = useMemo(() => {

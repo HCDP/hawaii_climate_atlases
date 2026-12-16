@@ -19,7 +19,7 @@ export default function Acknowledgements() {
         Banner photo credit: Christopher McLeod, Sacred Land Film Project, www.sacredland.org
       </p>
       <p className="my-3">
-        Citation information can be found here: <a href="/how-to-cite" className="underline text-blue-600 hover:text-blue-800 visited:text-purple-600">How to Cite.</a>
+        Citation information can be found here: <a href="/rainfall/how-to-cite" className="underline text-blue-600 hover:text-blue-800 visited:text-purple-600">How to Cite.</a>
       </p>
     </div>
   );

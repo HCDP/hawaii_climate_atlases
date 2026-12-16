@@ -8,13 +8,13 @@ const fetcher: Fetcher<AsciiGrid, string> = (url: string): Promise<AsciiGrid> =>
 /**
  * Hook to fetch a single rainfall uncertainty grid for a specific unit and period
  */
-export function useRainfallUncertaintyGrids(units: string, period: string): {
+export function useRainfallUncertaintyGrids(units: string, period: string, enabled = true): {
   asciiGrid: AsciiGrid | undefined;
   isLoading: boolean;
   error: Error | undefined;
 } {
   const { data, isLoading, error } = useSWRImmutable<AsciiGrid, Error>(
-    `/rainfall/api/uncertainty-grids/${units}/${period}`, 
+    enabled ? `/rainfall/api/uncertainty-grids/${units}/${period}` : null,
     fetcher
   );
   return {
@@ -27,7 +27,7 @@ export function useRainfallUncertaintyGrids(units: string, period: string): {
 /**
  * Hook to fetch all rainfall uncertainty grids for all periods (Jan-Dec + Annual)
  */
-export function useRainfallUncertaintyAllGrids(selectedUnits: Units) {
+export function useRainfallUncertaintyAllGrids(selectedUnits: Units, enabled = true) {
   type GridFetchResult = { 
     asciiGrid: AsciiGrid | undefined;
     isLoading: boolean;
@@ -36,7 +36,7 @@ export function useRainfallUncertaintyAllGrids(selectedUnits: Units) {
 
   const results: GridFetchResult[] = [];
   for (let i = 0; i <= 12; i++) {
-    results.push(useRainfallUncertaintyGrids(selectedUnits, Period[i]));
+    results.push(useRainfallUncertaintyGrids(selectedUnits, Period[i], enabled));
   }
 
   const asciiGrids: AsciiGrid[] = results.flatMap(r => r.asciiGrid ? [r.asciiGrid] : []);

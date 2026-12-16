@@ -29,7 +29,7 @@ export default function People() {
       <h1 className="text-xl font-bold -mt-5">People</h1>
       <p className="my-3">
         Citation information can be found here:&nbsp;
-        <a href="/how-to-cite" className="underline text-blue-600 hover:text-blue-800 visited:text-purple-600">
+        <a href="/rainfall/how-to-cite" className="underline text-blue-600 hover:text-blue-800 visited:text-purple-600">
           How to Cite
         </a>.
       </p>
