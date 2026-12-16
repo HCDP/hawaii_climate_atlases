@@ -2,11 +2,12 @@ import React, { useState, useRef, useEffect } from 'react';
 import Plot from '@/components/Plot';
 import { Accordion, AccordionItem } from "@heroui/accordion";
 import { Table, TableHeader, TableBody, TableColumn, TableRow, TableCell, getKeyValue } from "@heroui/table";
-import { Station, Units, Period, AsciiGrid } from "@/lib";
+import { Station, Units, Period, AsciiGrid, Month, Hour, SOLAR_RADIATION_HOURS, VPD_UNITS } from "@/lib";
 import { StationIcon } from "@/components/maps/Map";
 import { LatLng } from "leaflet";
 import { Button } from '@heroui/button';
-import { UncertaintyHistogram } from '@/components/Plot';
+import { UncertaintyHistogram, MonthPlot, HourPlot } from '@/components/Plot';
+import { data } from 'framer-motion/client';
 
 const fullPeriods = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'Annual'];
 const periods = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Ann'];
@@ -16,26 +17,46 @@ const SideBar: React.FC<{
   isOtherStation?: boolean,
   selectedUnits: Units,
   selectedPeriod: Period,
+  selectedMonth: Month | null,
+  selectedHour: Hour | null,
+  selectedVariable: string,
   asciiGrids: AsciiGrid[],
+  evapMonthlyValues: (number | null)[],
+  evapHourlyValues: (number | null)[],
   canShowGridValues: boolean,
   selectedGridIndex: number,
   location: LatLng | null,
   range: [number, number],
   uncertaintyRange?: [number, number],
   units: string,
+  dataMode: 'rainfall' | 'evap',
+  isLoading?: boolean,
+  isTableLoading?: boolean,
 }> = ({
   selectedStation,
   isOtherStation,
   selectedUnits,
   selectedPeriod,
+  selectedMonth,
+  selectedHour,
+  selectedVariable,
   asciiGrids,
+  evapMonthlyValues,
+  evapHourlyValues,
   canShowGridValues,
   selectedGridIndex,
   range,
   units,
-  location
+  location,
+  dataMode,
+  isLoading = false,
+  isTableLoading = false,
 }) => {
+    const isRainfall = dataMode === 'rainfall';
+    const hasLocation = location !== null || selectedStation != null;
     const [showErrorBars, setShowErrorBars] = useState(false);
+
+    console.log('[SideBar] isLoading:', isLoading, 'isTableLoading:', isTableLoading, 'isRainfall:', isRainfall);
 
     // Handles resize bar functionality
     const [width, setWidth] = useState(24);
@@ -74,10 +95,15 @@ const SideBar: React.FC<{
     }) : [];
 
     // Grab data up to december
-    const gridData: number[] = canShowGridValues ? asciiGrids.slice(0, -1).map(asciiGrid =>
-      asciiGrid.values[selectedGridIndex]
-    ) : [];
+    const gridData: number[] = canShowGridValues
+      ? isRainfall
+        ? asciiGrids.slice(0, -1).map(asciiGrid => asciiGrid.values[selectedGridIndex])
+        : evapMonthlyValues.slice(0, -1).map(value => value ?? NaN)
+      : [];
 
+    const hourlyGridData: number[] = canShowGridValues
+      ? evapHourlyValues.map(value => value ?? NaN)
+      : [];
     const rainfallColumns = [
       { key: "period", label: "Month" },
       { key: "map_data", label: "Map" },
@@ -87,14 +113,43 @@ const SideBar: React.FC<{
     ];
 
     const rainfallRows = fullPeriods.map((period, index) => {
+      const gridValue = canShowGridValues ? asciiGrids[index]?.values[selectedGridIndex] : undefined;
       return {
         key: index,
         period: period,
-        map_data: canShowGridValues ? Math.round(asciiGrids[index].values[selectedGridIndex] * 100) / 100 : "",
+        map_data: gridValue != null ? Math.round(gridValue * 100) / 100 : "",
         station_avg: selectedStation ? Math.round(stationAverages[index] * 100) / 100 : "",
         station_uncert: selectedStation ? Math.round(stationUncertainty[index] * 100) / 100 : "",
       };
     })
+
+    const evapRows = fullPeriods.map((period, index) => {
+      const gridValue = canShowGridValues ? evapMonthlyValues[index] : undefined;
+      return {
+        key: index,
+        period: period,
+        data: selectedVariable === 'Clear Sky Radiation'
+          || selectedVariable === 'Wind Speed'
+          ? 'N/A'
+          : gridValue != null ? Math.round(gridValue * 100) / 100 : "",
+      };
+    })
+
+    const hourlyLabels = selectedVariable === 'Solar Radiation'
+      ? SOLAR_RADIATION_HOURS
+      : Array.from({ length: 24 }, (_, index) => String(index + 1).padStart(2, '0'));
+    const graphUnits = selectedVariable === 'Wind Speed' || selectedVariable === 'Vapor Pressure Deficit'
+      ? units
+      : selectedUnits.toLocaleLowerCase();
+
+    const evapHourRows = hourlyLabels.map((hour, index) => {
+      const gridValue = canShowGridValues ? evapHourlyValues[index] : undefined;
+      return {
+        key: index,
+        period: hour,
+        data: gridValue != null ? Math.round(gridValue * 1000000) / 1000000 : "",
+      };
+    });
 
     const stationColumns = [
       { key: "field", label: "Field" },
@@ -116,19 +171,58 @@ const SideBar: React.FC<{
       { key: "status", field: "Station Status", value: `${selectedStation["StationStatus"]}` },
     ] : [];
 
+    const evapColumns = [
+      { key: "period", label: "Month" },
+      { key: "data", label: selectedVariable === 'Vapor Pressure Deficit' ? `${selectedVariable} (${VPD_UNITS})` : selectedVariable },
+    ];
+
+    const evapHourColumns = [
+      { key: "period", label: "Hour" },
+      { key: "data", label: selectedVariable === 'Vapor Pressure Deficit' ? `${selectedVariable} (${VPD_UNITS})` : selectedVariable },
+    ];
+
     return (
       <>
         <div
-          className="flex flex-col max-h-full"
+          className="flex flex-col max-h-full relative"
           style={{ minWidth: `${width}rem` }}
         >
+          {isLoading && (
+            <div className="absolute inset-0 z-20 bg-white/80 flex items-center justify-center">
+              <div className="flex flex-col items-center gap-3">
+                <svg className="animate-spin h-10 w-10 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                <p className="text-gray-500 font-semibold">Loading data...</p>
+              </div>
+            </div>
+          )}
           <div className="overflow-y-auto px-4 pt-0 mt-0">
+            {!hasLocation && !isLoading && (
+              <div className="sticky top-0 z-10 bg-white/90 flex items-center justify-center py-8">
+                <div className="text-center p-6">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 mx-auto mb-3 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                  </svg>
+                  <p className="text-gray-500 font-semibold text-lg">No location selected</p>
+                  <p className="text-gray-400 text-sm mt-1">Click on the map to view data</p>
+                </div>
+              </div>
+            )}
+            <div className={!hasLocation ? "opacity-30 pointer-events-none" : ""}>
             <Accordion
               isCompact
-              defaultExpandedKeys={["uncertainty-chart", "rainfall-chart", "rainfall-data", "station-information", "legend"]}
+              defaultExpandedKeys=
+                {isRainfall ? ["uncertainty-chart", "rainfall-chart", "rainfall-data", "station-information", "legend"]
+                  : ["graphs", "data-tables", "legend"]}
               variant="light"
               selectionMode="multiple"
             >
+
+              {/* isRainfall is used to hide charts if not applicable to rainfall map*/}
+              {isRainfall ? (
               <AccordionItem
                 key="uncertainty-chart"
                 aria-label="uncertainty-chart"
@@ -143,7 +237,12 @@ const SideBar: React.FC<{
                   />
                 </div>
               </AccordionItem>
+              ) : (
+                <AccordionItem key="Uncertainty-hidden" className="hidden">
+                </AccordionItem>
+              )}
 
+              {isRainfall ? (
               <AccordionItem
                 key="rainfall-chart"
                 aria-label="rainfall-chart"
@@ -171,15 +270,23 @@ const SideBar: React.FC<{
                   )}
                 </div>
               </AccordionItem>
+              ) : (
+                <AccordionItem key="Rainfall-hidden" className="hidden">
+                </AccordionItem>
+              )}
+
+              {isRainfall ? (
               <AccordionItem
                 key="rainfall-data"
                 aria-label="Rainfall Data"
                 title={`Rainfall Data (${selectedUnits.toLocaleLowerCase()})`}
                 classNames={{ title: "font-extrabold text-gray-600", trigger: "" }}
               >
-                {selectedStation && (
+                {hasLocation && (
                   <>
-                    {!isOtherStation ? (
+                    {selectedStation && isOtherStation ? (
+                      "N/A"
+                    ) : (
                       <Table
                         removeWrapper
                         isCompact
@@ -197,12 +304,16 @@ const SideBar: React.FC<{
                           )}
                         </TableBody>
                       </Table>
-                    ) : (
-                      "N/A"
                     )}
                   </>
                 )}
               </AccordionItem>
+              ) : (
+                <AccordionItem key="RainfallData-hidden" className="hidden">
+                </AccordionItem>
+              )}
+
+              {isRainfall ? (
               <AccordionItem
                 key="station-information"
                 aria-label="Station Information"
@@ -231,9 +342,15 @@ const SideBar: React.FC<{
                   </TableBody>
                 </Table>
               </AccordionItem>
+              ) : (
+                <AccordionItem key="Station-hidden" className="hidden">
+                </AccordionItem>
+              )}
+
+              {isRainfall ? (
               <AccordionItem
                 key="legend"
-                aria-label="Legend"
+                aria-label="rainfall-Legend"
                 title="Legend"
                 classNames={{
                   title: "font-extrabold text-gray-600"
@@ -304,7 +421,105 @@ const SideBar: React.FC<{
                   </div>
                 </div>
               </AccordionItem>
+              ) : (
+                <AccordionItem key="legend-hidden" className="hidden">
+                </AccordionItem>
+              )}
+
+              {/* For non-rainfall charts */}
+              {!isRainfall ? (
+              <AccordionItem
+                key="graphs"
+                aria-label="graphs"
+                title={'Graphs'}
+                classNames={{ title: "font-extrabold text-gray-600", trigger: "" }}
+              >
+                <div className="h-[300px] shrink-0 border-2 border-gray-300 rounded">
+                  <MonthPlot
+                    data={gridData.slice(0, -1)} // First 12 months (excluding annual)
+                    units={graphUnits}
+                    selectedVariable={selectedVariable}
+                    title={`${selectedVariable} By Month`}
+                  />
+                </div>
+                <div className="h-[300px] shrink-0 border-2 border-gray-300 rounded mt-4">
+                  <HourPlot
+                    data={hourlyGridData}
+                    units={graphUnits}
+                    selectedVariable={selectedVariable}
+                    hours={hourlyLabels}
+                    title={`Annual ${selectedVariable} Per Hour`}
+                  />
+                </div>
+              </AccordionItem>
+              ) : (
+                <AccordionItem key="Graph-hidden" className="hidden">
+                </AccordionItem>
+              )}
+
+              {/* for tables */}
+              {!isRainfall ? (
+              <AccordionItem
+                key="data-tables"
+                aria-label={`${selectedVariable} Data`}
+                title={"Tables"}
+                classNames={{ title: "font-extrabold text-gray-600", trigger: "" }}
+              >
+                {isTableLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="flex flex-col items-center gap-3">
+                      <svg className="animate-spin h-8 w-8 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                      </svg>
+                      <p className="text-gray-500 text-sm font-semibold">Loading table data...</p>
+                    </div>
+                  </div>
+                ) : (
+                <>
+                <Table
+                  removeWrapper
+                  isCompact
+                  classNames={{ th: "first:rounded-s-md last:rounded-e-md" }}
+                  aria-label={`${selectedVariable} data table`}
+                >
+                  <TableHeader columns={evapColumns}>
+                    {(column) => <TableColumn key={column.key}>{column.label}</TableColumn>}
+                  </TableHeader>
+                <TableBody items={evapRows}>
+                  {item => (
+                    <TableRow key={item.key}>
+                      {columnKey => <TableCell>{getKeyValue(item, columnKey)}</TableCell>}
+                    </TableRow>
+                  )}
+                </TableBody>
+                </Table>
+                <Table
+                  removeWrapper
+                  isCompact
+                  classNames={{ th: "first:rounded-s-md last:rounded-e-md" }}
+                  aria-label={`${selectedVariable} data table`}
+                >
+                  <TableHeader columns={evapHourColumns}>
+                    {(column) => <TableColumn key={column.key}>{column.label}</TableColumn>}
+                  </TableHeader>
+                <TableBody items={evapHourRows}>
+                  {item => (
+                    <TableRow key={item.key}>
+                      {columnKey => <TableCell>{getKeyValue(item, columnKey)}</TableCell>}
+                    </TableRow>
+                  )}
+                </TableBody>
+                </Table>
+                </>
+                )}
+              </AccordionItem>
+              ) : (
+                <AccordionItem key="EvapData-hidden" className="hidden">
+                </AccordionItem>
+              )}
             </Accordion>
+            </div>
           </div>
         </div>
         {/* Resize bar */}

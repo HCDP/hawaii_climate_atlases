@@ -8,13 +8,13 @@ const fetcher: Fetcher<FeatureCollection[], string> = (url: string): Promise<Fea
 /**
  * Hook to fetch rainfall isohyets (contour lines) for a specific unit
  */
-export function useRainfallIsohyets(units: string): {
+export function useRainfallIsohyets(units: string, enabled = true): {
   featureCollections: FeatureCollection[] | undefined;
   isLoading: boolean;
   error: Error | undefined;
 } {
   const { data, isLoading, error } = useSWRImmutable<FeatureCollection[], Error>(
-    `/api/isohyets/${units}`, 
+    enabled ? `/rainfall/api/isohyets/${units}` : null,
     fetcher, 
     {
       keepPreviousData: true

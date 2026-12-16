@@ -2,8 +2,11 @@ import { FeatureCollection } from "geojson";
 
 export enum Units {
   IN = 'IN',
-  MM = 'MM'
+  MM = 'MM',
+  WM2 = 'WM2',
 }
+
+export const VPD_UNITS = 'Pa';
 
 export enum Period {
   January = 0,
@@ -20,6 +23,54 @@ export enum Period {
   December,
   Annual,
 }
+
+export enum Month {
+  Annual = 'ann',
+  January = 'jan',
+  February = 'feb',
+  March = 'mar',
+  April = 'apr',
+  May = 'may',
+  June = 'jun',
+  July = 'jul',
+  August = 'aug',
+  September = 'sep',
+  October = 'oct',
+  November = 'nov',
+  December = 'dec',
+}
+
+export enum Hour {
+  HR_00 = 'All',
+  HR_01 = '01',
+  HR_02 = '02',
+  HR_03 = '03',
+  HR_04 = '04',
+  HR_05 = '05',
+  HR_06 = '06',
+  HR_07 = '07',
+  HR_08 = '08',
+  HR_09 = '09',
+  HR_10 = '10',
+  HR_11 = '11',
+  HR_12 = '12',
+  HR_13 = '13',
+  HR_14 = '14',
+  HR_15 = '15',
+  HR_16 = '16',
+  HR_17 = '17',
+  HR_18 = '18',
+  HR_19 = '19',
+  HR_20 = '20',
+  HR_21 = '21',
+  HR_22 = '22',
+  HR_23 = '23', 
+  HR_24 = '24', 
+}
+
+export const SOLAR_RADIATION_HOURS = Object.values(Hour).filter(
+  hour => hour !== Hour.HR_00 && Number(hour) >= 6 && Number(hour) <= 20
+);
 
 export interface Station {
   SKN: number,
@@ -99,6 +150,8 @@ export type AsciiGrid = {
     yllcorner: number,
     cellsize: number,
     NODATA_value: number,
+    // Optional: name of the source file inside zip used to build this grid
+    sourceFileName?: string,
   },
   values: {
     [gridIndex: number]: number,

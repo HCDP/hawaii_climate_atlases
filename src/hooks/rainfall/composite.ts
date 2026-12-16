@@ -1,7 +1,7 @@
 import { useRainfallStations } from "./stations";
 import { useRainfallIsohyets } from "./isohyets";
 import { useRainfallGrids } from "./grids";
-import { Units, Period } from "@/lib";
+import { Units, Period, Month, Hour } from "@/lib";
 
 /**
  * Composite hook that fetches all rainfall-related data:
@@ -10,38 +10,46 @@ import { Units, Period } from "@/lib";
  * - Isohyets
  * - Grid data for selected period
  */
-export function useRainfallComposite(selectedUnits: Units, selectedPeriod: Period) {
+export function useRainfallComposite(
+  selectedUnits: Units,
+  selectedPeriod: Period,
+  _month?: Month,
+  _hour?: Hour,
+  enabled = true,
+  includeIsohyets = true
+) {
   const {
     stations: rfStations,
     isLoading: rfStationsLoading,
-  } = useRainfallStations();
+  } = useRainfallStations(undefined, enabled);
   
   const {
     stations: otherStations,
     isLoading: otherStationsLoading,
-  } = useRainfallStations("other");
+  } = useRainfallStations("other", enabled);
   
   const {
     featureCollections,
     isLoading: isohyetsLoading,
-  } = useRainfallIsohyets(selectedUnits);
+  } = useRainfallIsohyets(selectedUnits, enabled && includeIsohyets);
   
   const {
     asciiGrid,
     isLoading: gridsLoading,
-  } = useRainfallGrids(selectedUnits, Period[selectedPeriod]);
+  } = useRainfallGrids(selectedUnits, Period[selectedPeriod], enabled);
   
-  const allDataLoaded =
+  const allDataLoaded = enabled &&
     !!rfStations &&
     !!otherStations &&
-    !!featureCollections &&
+    (!includeIsohyets || !!featureCollections) &&
     !!asciiGrid;
     
-  const isLoading =
+  const isLoading = enabled && (
     rfStationsLoading ||
     otherStationsLoading ||
     isohyetsLoading ||
-    gridsLoading;
+    gridsLoading
+  );
     
   return {
     rfStations,

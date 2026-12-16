@@ -17,13 +17,13 @@ export default function Home() {
         </table>
         <div>
           <p className="pb-2 pt-3 text-blue-500 underline">
-            <em><a href="/how-to-cite">How to cite the Rainfall Atlas</a>&nbsp;</em>
+            <em><a href="/rainfall/how-to-cite">How to cite the Rainfall Atlas</a>&nbsp;</em>
           </p>
           <p>
             The Hawaiian Islands have one of the most diverse rainfall patterns on earth. The mountainous terrain, persistent trade winds, heating and cooling of the land, and the regular presence of a stable atmospheric layer at an elevation of around 7,000 ft. interact to produce areas of uplift in distinct spatial patterns anchored to the topography. The resulting clouds and rainfall produced by this uplift lead to dramatic differences in mean rainfall over short distances. Knowledge of the mean rainfall patterns is critically important for a variety of resource management issues, including ground water and surface water development and protection, controlling and eradicating invasive species, protecting and restoring native ecosystems, and planning for the effects of global warming.
           </p>
           <p className="pt-3">Be sure to check out the&nbsp;
-            <a className="text-blue-500 underline" href="/interactive-map">interactive map</a>!&nbsp;
+            <a className="text-blue-500 underline" href="/rainfall/interactive-map">interactive map</a>!&nbsp;
             It may need a few minutes to load on your first visit.&nbsp;
           </p>
         </div>
@@ -35,10 +35,10 @@ export default function Home() {
           <p>
             <em><b>Updates:</b><br /> 
             Seasonal Rainfall Trend Maps from 1920-2012 and 1983-2012 available for&nbsp;
-            <a className="text-blue-500 underline" href="/downloads">download</a>&nbsp; (10/2018)<br />
+            <a className="text-blue-500 underline" href="/rainfall/downloads">download</a>&nbsp; (10/2018)<br />
             Month-Year Rainfall Maps from 1920-2012 are available for&nbsp;
-            <a className="text-blue-500 underline" href="/downloads">download</a>&nbsp; (08/2015)<br />
-            Raingage data&nbsp;<a className="text-blue-500 underline" href="/downloads">(tabular)</a>&nbsp;
+            <a className="text-blue-500 underline" href="/rainfall/downloads">download</a>&nbsp; (08/2015)<br />
+            Raingage data&nbsp;<a className="text-blue-500 underline" href="/rainfall/downloads">(tabular)</a>&nbsp;
             have been updated through 2012 (04/2015)<br />
             All Moloka‘i maps have been updated (07/2014)
             </em>
@@ -55,7 +55,7 @@ export default function Home() {
           The Rainfall Atlas of Hawaiʻi is a set of maps of the spatial patterns of rainfall for the major Hawaiian Islands. Maps are available for mean monthly and annual rainfall. The maps represent our best estimates of the mean rainfall for the 30-yr base period 1978–2007. However, for many reasons, it is not possible to determine the exact value of mean rainfall for any location. Therefore, for every map of mean rainfall, we provide a corresponding map of uncertainty. Uncertainty tends to be greatest where we have the poorest information about rainfall, for example in remote locations far from the nearest raingage.
         </p>
         <p>
-          This web site was developed to make the rainfall maps, data, and related information easily accessible. The maps depict rainfall patterns by color and/or by isohyets (lines of equal rainfall). The <a className="text-blue-500 underline" href="/interactive-map">
+          This web site was developed to make the rainfall maps, data, and related information easily accessible. The maps depict rainfall patterns by color and/or by isohyets (lines of equal rainfall). The <a className="text-blue-500 underline" href="/rainfall/interactive-map">
           interactive map</a>&nbsp;allows 
           users to see the patterns of mean monthly and annual rainfall and corresponding uncertainty, zoom in on areas of particular interest, navigate to specific locations with the help of a choice of different base maps, and click on any location to get the mean annual rainfall and a graph and table of mean monthly rainfall. The locations of stations can also be shown on the interactive map. Clicking on a station gives both station and mapped estimates of monthly rainfall along with station metadata.
         </p>
@@ -69,7 +69,7 @@ export default function Home() {
         <p>&nbsp;</p>
         <p>&nbsp;</p>
         <p className="">Rainfall maps can also be&nbsp;
-          <a className="text-blue-500 underline" href="/downloads">downloaded</a>
+          <a className="text-blue-500 underline" href="/rainfall/downloads">downloaded</a>
           &nbsp;in various forms. Our analysis produced digital maps called rasters or grids. On these maps, the islands are divided into 8.1-arcsecond spatial units, or approximately 234 × 250 m (770 × 820 ft). Rainfall and uncertainty are estimated for each spatial unit. GIS (Geographic Information System) users can obtain mean and uncertainty maps as raster files. Alternatively, image files showing rainfall patterns by color and/or by isohyets can be downloaded.
         </p>
       </div>
@@ -87,7 +87,7 @@ export default function Home() {
         <p>&nbsp;</p>
         <p className="mt-4">
           Rainfall measurements taken at over 1,000 stations were used as the principal source of information in the development of the rainfall maps. Files containing estimated mean monthly and annual rainfall and uncertainty for each station used in the analysis are available for&nbsp;
-          <a className="text-blue-500 underline" href="/downloads">download</a>. 
+          <a className="text-blue-500 underline" href="/rainfall/downloads">download</a>.
           A file with information on each station, including the name, observer, location, elevation, and period of record, is also available.
         </p>      
         <p>&nbsp;</p>
@@ -103,12 +103,12 @@ export default function Home() {
           <p>This website is part of a family of websites providing data on the climate of Hawai&lsquo;i. The Rainfall Atlas of Hawai&lsquo;i covers only rainfall. The other three websites each provide data for many other variables including evapotranspiration, solar radiation, albedo, cloud frequency, temperature, relative humidity, etc.  These other three websites contain the <em>same</em> variables, but each is presented with a particular focus.</p>
           <div className="flex flex-col items-center gap-4 mt-6">  
             <p>
-              <a href="https://web.archive.org/web/20221210024735/http://rainfall.geography.hawaii.edu/" target="blank">
+              <a href="/rainfall">
                 <img src="https://web.archive.org/web/20221210024735im/http://evapotranspiration.geography.hawaii.edu/assets/images/rf_banner.jpg" alt="Rainfall Atlas of Hawaii" width="605" height="95"/>
               </a>
             </p>
             <p>
-              <a href="https://web.archive.org/web/20221210024735/http://evapotranspiration.geography.hawaii.edu/" target="blank">
+              <a href="/evap">
                 <img src="https://web.archive.org/web/20221210024735im/http://evapotranspiration.geography.hawaii.edu/assets/images/et_banner.jpg" alt="Evapotranspiration of Hawaii" width="605" height="95"/>
               </a>
             </p>

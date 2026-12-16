@@ -1,5 +1,3 @@
-import { AsciiGrid } from "@/lib";
-import chroma from "chroma-js";
 import L from "leaflet";
 import { createLayerComponent } from "@react-leaflet/core";
 import { createBaseRasterLayer, RasterOptions, ColorScale } from "../shared/BaseRasterLayer";
@@ -14,6 +12,8 @@ R.gridLayer.RainfallRasterLayer = function (options: RasterOptions) {
   const rainfallOptions: RasterOptions = {
     ...options,
     colorScheme: options.colorScheme || ['red', 'yellow', 'green', 'blue', 'purple', 'indigo'],
+    // Use colorPadding (float) for chroma padding; fallback to provided value if present
+    colorPadding: (options as any).colorPadding ?? 0,
   };
   return new R.GridLayer.RainfallRasterLayer(rainfallOptions);
 };

@@ -8,6 +8,26 @@ export interface RasterOptions {
   asciiGrid: AsciiGrid;
   cache?: Set<string>;
   colorScheme?: string[] | string;  // e.g., ['red', 'yellow', 'green'] or 'rainbow'
+  colorPadding?: number | [number, number]; // Symmetric or asymmetric [low, high] padding
+  colorGamma?: number;              // Gamma correction: <1 shifts colors toward high end (more reds), >1 toward low end
+}
+
+/**
+ * Computes the [min, max] range from an ASCII grid's values in order to be used for color scale since it's non-linear
+ */
+export function computeGridRange(asciiGrid: AsciiGrid): [number, number] {
+  const nodata = asciiGrid.header.NODATA_value;
+  let min = Infinity;
+  let max = -Infinity;
+  const values = asciiGrid.values;
+  for (const key in values) {
+    const v = values[key];
+    if (Number.isFinite(v) && v !== nodata) {
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+  }
+  return [min, max];
 }
 
 export interface Color {
@@ -64,6 +84,7 @@ export function geoPosToColor(asciiGrid: AsciiGrid, geoPos: LatLng, colorScale: 
     colorValue > range[1] ? range[1] - range[0] :
         colorValue - range[0];
   let scale = rangePosition / (range[1] - range[0]);
+
   let actualPosition = Math.round(scale * (colors.length - 1));
 
   return colors[actualPosition];
@@ -105,12 +126,26 @@ export const createBaseRasterLayer = (layerName: string) => {
      * Builds the color lookup table based on the color scheme
      */
     setColorScale: function () {
+      // Log which source ASCII file produced the grid so devs can confirm correct file
+      try {
+        console.log("Displaying ASCII grid file:", this.options.asciiGrid?.header?.sourceFileName);
+        const range = this.options.colorScale.range;
+        console.log("Color scale min/max:", range[0], "→", range[1]);
+      } catch (e) {
+        // ignore logging errors
+      }
       let colors: Color[] = [];
 
       // Default color scheme is rainbow if no scheme is specified
       const colorScheme = this.options.colorScheme || ['red', 'yellow', 'green', 'blue', 'purple', 'indigo'];
       const range = this.options.colorScale.range;
-      const colorScale = chroma.scale(colorScheme).domain(range);
+        
+      // Build chroma scale using explicit domain, optional padding, and optional gamma.
+      let colorScale = chroma
+        .scale(colorScheme)
+        .domain(range)
+        .padding(this.options.colorPadding ?? 0)
+        .gamma(this.options.colorGamma ?? 1);
 
       let span = range[1] - range[0];
       let interval = span / 500; // 500 = numColors
@@ -163,7 +198,11 @@ export const createBaseRasterLayer = (layerName: string) => {
             // unproject fast enough that unncessary to decouple
             let latlng: L.LatLng = this._map.unproject([x, y], coords.z);
 
-            let color = geoPosToColor(this.options.asciiGrid, latlng, this.options.colorScale);
+            let color = geoPosToColor(
+              this.options.asciiGrid,
+              latlng,
+              this.options.colorScale,
+            );
             if (color != undefined) {
               hasValue = true;
               imgData.data[colorOff++] = color.r;

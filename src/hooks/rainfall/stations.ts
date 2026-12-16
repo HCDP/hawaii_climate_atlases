@@ -9,13 +9,13 @@ const fetcher: Fetcher<Station[], string> = (url: string): Promise<Station[]> =>
  * Hook to fetch rainfall stations
  * @param filter - Optional filter (e.g., "other" for non-RF Atlas stations)
  */
-export function useRainfallStations(filter?: string): {
+export function useRainfallStations(filter?: string, enabled = true): {
   stations: Station[] | undefined;
   isLoading: boolean;
   error: Error | undefined;
 } {
   const { data, isLoading, error } = useSWRImmutable<Station[], Error>(
-    `/api/stations${filter ? `?filter=${filter}` : ""}`, 
+    enabled ? `/rainfall/api/stations${filter ? `?filter=${filter}` : ""}` : null,
     fetcher, 
     {
       keepPreviousData: true

@@ -1,7 +1,7 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import L, { Rectangle, LatLng, LatLngBounds, Map } from "leaflet";
 import { useMap, MapContainer, TileLayer, useMapEvent } from "react-leaflet";
-import { Period, TileLayerProps, Units } from "@/lib";
+import { Hour, Month, Period, TileLayerProps, Units, SOLAR_RADIATION_HOURS, VPD_UNITS } from "@/lib";
 import {
   defaultSettings,
   LEAFLET_POSITIONS,
@@ -38,18 +38,22 @@ declare module "leaflet" {
   20 asdf -150 does not work
  */
 const parseLocation = (input: string): LatLng | null => {
-  /* Regex meaning:
-     Match a pattern that is either a comma surrounded by whitespace, or plain whitespace.
-  */
-  const parsed = input
+  const parsed = input.trim()
     .split(/\s*,\s*|\s+/)
-    .map(s => parseFloat(s));
+    .map(s => Number(s));
   const [lat, lng] = parsed;
-  if (parsed.length === 2 && (lat && lng)) {
+  if (
+    parsed.length === 2 &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  ) {
     return new LatLng(lat, lng);
-  } else {
-    return null;
   }
+  return null;
 }
 
 // Snap rectangle to inside maxBounds
@@ -161,6 +165,14 @@ interface Props {
   setSelectedUnits: (units: Units) => void,
   selectedPeriod: Period,
   setSelectedPeriod: (period: Period) => void,
+  enableEvap?: boolean,
+  selectedMonth: Month,
+  setSelectedMonth: (month: Month) => void,
+  selectedHour: Hour,
+  setSelectedHour: (hour: Hour) => void,
+  enableRainfall?: boolean,
+  selectedVariable?: string,
+  setSelectedVariable?: (variable: string) => void,
   showRFStations: boolean,
   setShowRFStations: (show: boolean) => void,
   showOtherStations: boolean,
@@ -173,9 +185,13 @@ interface Props {
   setShowGrids: (show: boolean) => void,
   showUncertainty: boolean,
   setShowUncertainty: (show: boolean) => void,
+  setLocation: (location: LatLng) => void,
+  legendRange: [number, number],
   isLoading: boolean,
   gridsAreLoading: boolean,
   minimap: boolean,
+  setInteractionPaused?: (paused: boolean) => void,
+  initialBackgroundLoadComplete?: boolean,
 }
 
 const MapOverlay: React.FC<Props> = (
@@ -184,6 +200,14 @@ const MapOverlay: React.FC<Props> = (
     setSelectedUnits,
     selectedPeriod,
     setSelectedPeriod,
+    enableEvap = false,
+    selectedHour,
+    setSelectedHour,
+    enableRainfall = true,
+    selectedMonth,
+    setSelectedMonth,
+    selectedVariable = '',
+    setSelectedVariable,
     showRFStations,
     setShowRFStations,
     showOtherStations,
@@ -196,9 +220,13 @@ const MapOverlay: React.FC<Props> = (
     setShowGrids,
     showUncertainty,
     setShowUncertainty,
+    setLocation,
+    legendRange,
     isLoading,
     gridsAreLoading,
-    minimap
+    minimap,
+    setInteractionPaused,
+    initialBackgroundLoadComplete = true,
   }
 ) => {
   const { maximized, setMaximized } = useContext(LayoutContext);
@@ -208,14 +236,38 @@ const MapOverlay: React.FC<Props> = (
 
   const [locationInput, setLocationInput] = useState<string>("");
   const [locationError, setLocationError] = useState<string | null>(null);
+  const legendColors = enableEvap
+    ? ['#1a16f3', '#3fffff', '#ffff3f', '#ff9340', '#ff2000']
+    : showUncertainty
+      ? ['#ffeda0', '#fed976', '#feb24c', '#fd8d3c', '#fc4e2a', '#e31a1c', '#bd0026', '#800026']
+      : ['red', 'yellow', 'green', 'blue', 'purple', 'indigo'];
+  const legendTitle = enableEvap
+    ? selectedVariable
+    : showUncertainty ? 'Rainfall uncertainty' : 'Rainfall';
+  const legendUnits = showUncertainty
+    ? `${selectedUnits === Units.IN ? 'in' : 'mm'}²`
+    : selectedVariable === 'Cloud Frequency'
+      ? '%'
+      : selectedVariable === 'Vapor Pressure Deficit'
+        ? VPD_UNITS
+      : selectedVariable === 'Wind Speed'
+        ? 'm/s'
+    : selectedUnits === Units.WM2 ? 'W/m²' : selectedUnits.toLocaleLowerCase();
+  const legendValues = [
+    legendRange[0],
+    (legendRange[0] + legendRange[1]) / 2,
+    legendRange[1],
+  ];
+  const formatLegendValue = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 3 });
   const handleLocationChange = () => {
-    if (locationInput.length === 0) {
+    if (locationInput.trim().length === 0) {
       setLocationError(null);
       return;
     }
     const parsedLatLng = parseLocation(locationInput);
     if (parsedLatLng !== null) {
-      map.setView(parsedLatLng);
+      setLocation(parsedLatLng);
+      map.setView(parsedLatLng, map.getZoom());
       setLocationError(null);
     } else {
       setLocationError("Invalid coordinates entered");
@@ -231,9 +283,77 @@ const MapOverlay: React.FC<Props> = (
   const [showMenu, setShowMenu] = useState<boolean>(true);
   const [basemapListOpen, setBasemapListOpen] = useState(false);
   const [periodListOpen, setPeriodListOpen] = useState(false);
+  const [monthListOpen, setMonthListOpen] = useState(false);
+  const [hourListOpen, setHourListOpen] = useState(false);
+  const [variableListOpen, setVariableListOpen] = useState(false);
+  const [unitListOpen, setUnitListOpen] = useState(false);
+
+  // Pause background grid prefetching while any dropdown is open so the menu stays responsive.
+  const anyDropdownOpen =
+    basemapListOpen || periodListOpen || monthListOpen || hourListOpen || variableListOpen || unitListOpen;
+  useEffect(() => {
+    setInteractionPaused?.(anyDropdownOpen);
+  }, [anyDropdownOpen, setInteractionPaused]);
+
+  // Variable options defined locally in MapOverlay
+  const variableOptions = 
+    ['Evapotranspiration', 
+      'Latent Energy', 
+      'Transpiration', 
+      'Wet-Canopy Evaporation', 
+      'Soil Evaporation', 
+      'Grass Reference Surface Potential ET',
+      'Penman-Monteith Potential ET',
+      'Priestly-Taylor Potential ET',
+      'Solar Radiation',
+      'Clear Sky Radiation',
+      'Cloud Frequency',
+      'Albedo',
+      'Net Radiation',
+      'Air Temperature',
+      'Relative Humidity',
+      'Vapor Pressure Deficit',
+      'Wind Speed'
+    ];
+
+    const unitOptions = Object.values(Units);
+    const isVPDVar = selectedVariable === 'Vapor Pressure Deficit';
+
+  // Hours 01-24 and ALL for hour selection
+  const hours = selectedVariable === 'Solar Radiation'
+    ? SOLAR_RADIATION_HOURS
+    : selectedVariable === 'Clear Sky Radiation'
+      ? Object.values(Hour).filter(hour => hour !== Hour.HR_00)
+      : selectedVariable === 'Wind Speed'
+        ? Object.values(Hour).filter(hour => hour !== Hour.HR_00)
+      : Object.values(Hour);
 
   // Array of the string keys of the Period enum ("January", "February", etc.)
   const periodNames: string[] = Object.keys(Period).filter(period => isNaN(parseInt(period)));
+
+  // Array of the string keys of the Month enum ("January", "February", etc.)
+  const monthNames: string[] = Object.keys(Month).filter(month => isNaN(parseInt(month)));
+
+  // Helper to display the selected month as a full name (e.g., "January")
+  const selectedMonthDisplay = (() => {
+    const entry = Object.entries(Month).find(([key, value]) => value === (selectedMonth as any));
+    return entry ? entry[0] : monthNames[0];
+  })();
+
+  // used in order to display the units that are available
+  // there are some extra variables refer to the archive:
+  // https://atlas.uhtapis.org/evapo/assets/files/PDF/Metadata_Grids_ET.pdf
+  const allVars = ['Transpiration', 'Wet-Canopy Evaporation', 'Soil Evaporation', 'Grass Reference Surface Potential ET', 'Penman-Monteith Potential ET', 'Priestly-Taylor Potential ET'];
+  const isAllVar = allVars.includes(selectedVariable);
+  const wm2Vars = ['Solar Radiation', 'Clear Sky Radiation', 'Cloud Frequency', 'Net Radiation', 'Latent Energy', 'Diffuse Radiation', 'Downward Longwave Radiation'];
+  const isWm2Var = wm2Vars.includes(selectedVariable);
+  const isWindSpeedVar = selectedVariable === 'Wind Speed';
+  const tempVars = ['Air Temperature', 'Surface Temperature'];
+  const isTempVar = tempVars.includes(selectedVariable);
+  const percentVars = ['Albedo', 'Relative Humidity', 'Available Soil Moisture', 'Cloud Frequency'];
+  const isPercentVar = percentVars.includes(selectedVariable);
+  const onlyMmInVars = 'Evapotranspiration' == selectedVariable;
+
   const minimapControl = useMemo(
     () => {
       const zoom = map.getZoom();
@@ -319,7 +439,7 @@ const MapOverlay: React.FC<Props> = (
   return (
     <>
       <div ref={disableClickPropagation} className={LEAFLET_POSITIONS.topleft}>
-        <div className="leaflet-control flex gap-0">
+        <div className="leaflet-control flex flex-col gap-2">
           <form
             ref={disableClickPropagation}
             className="flex flex-col gap-2.5"
@@ -338,6 +458,28 @@ const MapOverlay: React.FC<Props> = (
             />
             {locationError && <p className="text-red-700 pl-3">{locationError}</p>}
           </form>
+          {(enableEvap || showUncertainty || showGrids) && (
+            <div
+              ref={disableClickPropagation}
+              aria-label={`${legendTitle} color legend`}
+              className="w-64 max-w-[calc(100vw-2rem)] rounded-md border border-gray-200 bg-white/15 px-3 py-2 shadow-md backdrop-blur-md"
+            >
+              <div className="mb-1 flex items-baseline justify-between gap-2">
+                <span className="truncate text-xs font-semibold text-gray-800">{legendTitle}</span>
+                <span className="shrink-0 text-[10px] text-gray-500">{legendUnits}</span>
+              </div>
+              <div
+                aria-hidden="true"
+                className="h-3 rounded-sm opacity-75"
+                style={{ background: `linear-gradient(to right, ${legendColors.join(', ')})` }}
+              />
+              <div className="mt-1 flex justify-between text-[10px] tabular-nums text-gray-600">
+                {legendValues.map((value, index) => (
+                  <span key={index}>{formatLegendValue(value)}</span>
+                ))}
+              </div>
+            </div>
+          )}
           {/*<Button*/}
           {/*  onPress={() => {*/}
           {/*    setLocationError(null);*/}
@@ -391,7 +533,7 @@ const MapOverlay: React.FC<Props> = (
                 aria-label="Map controls"
                 classNames={{
                   base: "rounded-lg shadow-md mb-0 z-10",
-                  wrapper: "rounded-lg",
+                  wrapper: "rounded-lg bg-white/80",
                 }}
               >
                 <TableHeader>
@@ -399,15 +541,15 @@ const MapOverlay: React.FC<Props> = (
                   <TableColumn>Options</TableColumn>
                 </TableHeader>
                 <TableBody>
-
-                  <TableRow key="Units">
-                    <TableCell><p className="text-base">Units: </p></TableCell>
-                    <TableCell>
-                      <ButtonGroup size="sm" className="font-bold" radius="sm" color="primary">
-                        {/* Disabled unit switching until inch grids are fully loaded. Otherwise, loading speeds
+                  {onlyMmInVars ? (
+                    <TableRow key="Units">
+                      <TableCell><p className="text-base">Units: </p></TableCell>
+                      <TableCell>
+                        <ButtonGroup size="sm" className="font-bold" radius="sm" color="primary">
+                          {/* Disabled unit switching until inch grids are fully loaded. Otherwise, loading speeds
                           are slower because mm grids also start fetching, forcing the user to wait longer
                           before accessing other layers. */}
-                        {Object.keys(Units).map(u => (
+                        {([Units.IN, Units.MM] as Units[]).map(u => (
                           <Button
                             isDisabled={gridsAreLoading && selectedUnits == Units.IN}
                             key={u}
@@ -421,7 +563,92 @@ const MapOverlay: React.FC<Props> = (
                       </ButtonGroup>
                     </TableCell>
                   </TableRow>
+                  ) : isAllVar ? (
+                    <TableRow key="Units">
+                      <TableCell><p className="text-base">Units: </p></TableCell>
+                      <TableCell>
+                        <ButtonGroup size="sm" className="font-bold" radius="sm" color="primary">
+                          {/* Disabled unit switching until inch grids are fully loaded. Otherwise, loading speeds
+                          are slower because mm grids also start fetching, forcing the user to wait longer
+                          before accessing other layers. */}
+                          <Button disableRipple disableAnimation className="w-[120px]">
+                            {selectedUnits.toLocaleLowerCase()}
+                          </Button>
+                          <Dropdown isOpen={unitListOpen} onOpenChange={(open) => setUnitListOpen(open)}>
+                            <DropdownTrigger>
+                              <Button isIconOnly>
+                                <DropdownChevron isOpen={unitListOpen}/>
+                              </Button>
+                            </DropdownTrigger>
+                            {/* When changing to a variable that only uses wm2 units, it will set it once the user picks that variable */}
+                            <DropdownMenu
+                              className="max-h-[200px] overflow-y-auto"
+                              aria-label="Variable Selector"
+                              onAction={(key) => {
+                                const unit = key as Units;
+                                setSelectedUnits(unit);
+                              }}
+                            >
+                              {unitOptions.map((unit) => (
+                                <DropdownItem
+                                  key={unit}
+                                  className="hover:outline-white hover:bg-gray-100"
+                                >
+                                  {unit.toLocaleLowerCase()}
+                                </DropdownItem>
+                              ))}
+                            </DropdownMenu>
+                          </Dropdown>
+                      </ButtonGroup>
+                    </TableCell>
+                  </TableRow>
+                  ) : isWm2Var ? (
+                    <TableRow key="Units">
+                      <TableCell><p className="text-base">Units: </p></TableCell>
+                      <TableCell>
+                        <ButtonGroup size="sm" className="font-bold" radius="sm" color="primary">
+                          <Button
+                            key={'wm2'}
+                            variant={"bordered"}
+                            onPress={() => setSelectedUnits(Units.WM2)}
+                            className={"bg-gray-400"}
+                          >
+                            {selectedVariable === 'Cloud Frequency' ? '%' : 'W/M^2'}
+                          </Button>
+                        </ButtonGroup>
+                      </TableCell>
+                    </TableRow>
+                  ) : isVPDVar ? (
+                    <TableRow key="Units">
+                      <TableCell><p className="text-base">Units: </p></TableCell>
+                      <TableCell>
+                        <ButtonGroup size="sm" className="font-bold" radius="sm" color="primary">
+                          <Button disableRipple disableAnimation className="w-[120px]">
+                            {VPD_UNITS}
+                          </Button>
+                        </ButtonGroup>
+                      </TableCell>
+                    </TableRow>
+                  ) : isWindSpeedVar ? (
+                    <TableRow key="Units">
+                      <TableCell><p className="text-base">Units: </p></TableCell>
+                      <TableCell>
+                        <ButtonGroup size="sm" className="font-bold" radius="sm" color="primary">
+                          <Button disableRipple disableAnimation className="w-[120px]">
+                            m/s
+                          </Button>
+                        </ButtonGroup>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    <TableRow key="Units-hidden" className="hidden">
+                      <TableCell>{null}</TableCell>
+                      <TableCell>{null}</TableCell>
+                    </TableRow>
+                  )}
 
+                  {/* enableRainfall is used to show the variables that change for rainfall data */}
+                  {enableRainfall ? (
                   <TableRow key="Show">
                     <TableCell><p className="text-base pb-[55px] pt-[2.5vh]">Show: </p></TableCell>
                     <TableCell className="pt-[2.5vh]">
@@ -466,7 +693,14 @@ const MapOverlay: React.FC<Props> = (
                       </div>
                     </TableCell>
                   </TableRow>
+                  ) : (
+                    <TableRow key="Show-hidden" className="hidden">
+                      <TableCell>{null}</TableCell>
+                      <TableCell>{null}</TableCell>
+                    </TableRow>
+                  )}
 
+                  {enableRainfall ? (
                   <TableRow key="Stations">
                     <TableCell><p className="text-base pb-[30px] pt-[1.5vh]">Stations: </p></TableCell>
                     <TableCell className="pt-[1.5vh]">
@@ -488,18 +722,23 @@ const MapOverlay: React.FC<Props> = (
                       </div>
                     </TableCell>
                   </TableRow>
+                  ) : (
+                    <TableRow key="Stations-hidden" className="hidden">
+                      <TableCell>{null}</TableCell>
+                      <TableCell>{null}</TableCell>
+                    </TableRow>
+                  )}
 
                   <TableRow key="Basemap">
-                    <TableCell><p className="text-base pb-[4px] pt-[1.5vh]">Basemap: </p></TableCell>
-                    <TableCell className="pb-[12px] pt-[2.5vh]">
+                    <TableCell><p className="text-base pb-[4px] pt-[0.5vh]">Basemap: </p></TableCell>
+                    <TableCell className="pb-[12px] pt-[0.5vh]">
                       <ButtonGroup variant="bordered" size="sm" disableRipple>
                         <Button disableRipple disableAnimation className="w-[120px]">
                           {tileLayerProps.name}
                         </Button>
                         <Dropdown isOpen={basemapListOpen} onOpenChange={(open) => setBasemapListOpen(open)}>
                           <DropdownTrigger>
-                            {/* Since menu won't render while grids are loading, disable for now */}
-                            <Button isIconOnly isDisabled={gridsAreLoading}>
+                            <Button isIconOnly>
                               <DropdownChevron isOpen={basemapListOpen}/>
                             </Button>
                           </DropdownTrigger>
@@ -522,6 +761,7 @@ const MapOverlay: React.FC<Props> = (
                     </TableCell>
                   </TableRow>
 
+                  {enableRainfall ? (
                   <TableRow key="Period">
                     <TableCell><p className="text-base pt-[1.95vh]">Period: </p></TableCell>
                     <TableCell className="pt-[2.5vh]">
@@ -560,6 +800,150 @@ const MapOverlay: React.FC<Props> = (
                       </ButtonGroup>
                     </TableCell>
                   </TableRow>
+                  ) : (
+                    <TableRow key="Period-hidden" className="hidden">
+                      <TableCell>{null}</TableCell>
+                      <TableCell>{null}</TableCell>
+                    </TableRow>
+                  )}
+
+                  {enableEvap ? (
+                    <TableRow key="Variable">
+                      <TableCell><p className="text-base pt-[0.5vh]">Variable: </p></TableCell>
+                      <TableCell className="pt-[0.5vh]">
+                        <ButtonGroup variant="bordered" size="sm" disableRipple>
+                          <Button disableRipple disableAnimation className="w-[120px]">
+                            {!initialBackgroundLoadComplete ? 'Loading...' : (selectedVariable || variableOptions[0])}
+                          </Button>
+                          <Dropdown isOpen={variableListOpen} onOpenChange={(open) => setVariableListOpen(open)}>
+                            <DropdownTrigger>
+                              <Button isIconOnly>
+                                <DropdownChevron isOpen={variableListOpen}/>
+                              </Button>
+                            </DropdownTrigger>
+                            {/* When changing to a variable that only uses wm2 units, it will set it once the user picks that variable */}
+                            <DropdownMenu
+                              className="max-h-[200px] overflow-y-auto"
+                              aria-label="Variable Selector"
+                              onAction={(key) => {
+                                const varName = String(key);
+                                setSelectedVariable?.(varName);
+                                if (varName === 'Wind Speed') {
+                                  setSelectedMonth(Month.Annual);
+                                  if (selectedHour === Hour.HR_00) setSelectedHour(Hour.HR_01);
+                                }
+                                if (varName === 'Vapor Pressure Deficit') {
+                                  setSelectedUnits(Units.IN);
+                                }
+                                if (wm2Vars.includes(varName)) {
+                                  setSelectedUnits(Units.WM2);
+                                } else if (allVars.includes(varName) && selectedUnits === Units.WM2) {
+                                  setSelectedUnits(Units.IN);
+                                }
+                                if (varName === 'Clear Sky Radiation' && selectedHour === Hour.HR_00) {
+                                  setSelectedHour(Hour.HR_06);
+                                }
+                              }}
+                            >
+                              {variableOptions.map((variable) => (
+                                <DropdownItem
+                                  key={variable}
+                                  className="hover:outline-white hover:bg-gray-100"
+                                >
+                                  {variable}
+                                </DropdownItem>
+                              ))}
+                            </DropdownMenu>
+                          </Dropdown>
+                        </ButtonGroup>
+                      </TableCell>
+                    </TableRow>
+                    ) : (
+                      <TableRow key="Variable-hidden" className="hidden">
+                        <TableCell>{null}</TableCell>
+                        <TableCell>{null}</TableCell>
+                      </TableRow>
+                  )}
+
+                  {enableEvap ? (
+                    <TableRow key="Month">
+                      <TableCell><p className="text-base pt-[0.5vh]">Months: </p></TableCell>
+                      <TableCell className="pt-[0.5vh]">
+                        <ButtonGroup variant="bordered" size="sm" disableRipple>
+                          <Button disableRipple disableAnimation className="w-[120px]">
+                            {!initialBackgroundLoadComplete ? 'Loading...' : selectedMonthDisplay}
+                          </Button>
+                          {selectedVariable !== 'Wind Speed' && (
+                          <Dropdown isOpen={monthListOpen} onOpenChange={(open) => setMonthListOpen(open)}>
+                            <DropdownTrigger>
+                              <Button isIconOnly>
+                                <DropdownChevron isOpen={monthListOpen}/>
+                              </Button>
+                            </DropdownTrigger>
+                            <DropdownMenu
+                              className="max-h-[200px] overflow-y-auto"
+                              aria-label="Month Selector"
+                              onAction={(key) => setSelectedMonth?.(Month[key as keyof typeof Month])}
+                            >
+                              {monthNames.map((month) => (
+                                <DropdownItem
+                                  key={month}
+                                  className="hover:outline-white hover:bg-gray-100"
+                                >
+                                  {month}
+                                </DropdownItem>
+                              ))}
+                            </DropdownMenu>
+                          </Dropdown>
+                          )}
+                        </ButtonGroup>
+                      </TableCell>
+                    </TableRow>
+                    ) : (
+                      <TableRow key="Month-hidden" className="hidden">
+                        <TableCell>{null}</TableCell>
+                        <TableCell>{null}</TableCell>
+                      </TableRow>
+                  )}
+
+                  {enableEvap ? (
+                    <TableRow key="Hour">
+                      <TableCell><p className="text-base pt-[0.5vh]">Hour: </p></TableCell>
+                      <TableCell className="pt-[0.5vh]">
+                        <ButtonGroup variant="bordered" size="sm" disableRipple>
+                          <Button disableRipple disableAnimation className="w-[120px]">
+                            {!initialBackgroundLoadComplete ? 'Loading...' : selectedHour}
+                          </Button>
+                          <Dropdown isOpen={hourListOpen} onOpenChange={(open) => setHourListOpen(open)}>
+                            <DropdownTrigger>
+                              <Button isIconOnly>
+                                <DropdownChevron isOpen={hourListOpen}/>
+                              </Button>
+                            </DropdownTrigger>
+                            <DropdownMenu
+                              className="max-h-[200px] overflow-y-auto"
+                              aria-label="Hour Selector"
+                              onAction={(key) => setSelectedHour?.(key as Hour)}
+                            >
+                              {hours.map((hour) => (
+                                <DropdownItem
+                                  key={hour}
+                                  className="hover:outline-white hover:bg-gray-100"
+                                >
+                                  {`${hour}`}
+                                </DropdownItem>
+                              ))}
+                            </DropdownMenu>
+                          </Dropdown>
+                        </ButtonGroup>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    <TableRow key="Hour-hidden" className="hidden">
+                      <TableCell>{null}</TableCell>
+                      <TableCell>{null}</TableCell>
+                    </TableRow>
+                  )}
 
                 </TableBody>
               </Table>

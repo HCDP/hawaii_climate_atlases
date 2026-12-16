@@ -35,7 +35,7 @@ export default function Downloads() {
         >
           Conditions of Use
         </a>
-        &nbsp;for all Rainfall Atlas products and refer to our <a className="link" href="/how-to-cite">How To
+        &nbsp;for all Rainfall Atlas products and refer to our <a className="link" href="/rainfall/how-to-cite">How To
         Cite</a> page for
         citation information.
       </p>
